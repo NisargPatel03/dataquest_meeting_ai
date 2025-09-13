@@ -1,0 +1,954 @@
+{% extends "base.html" %}
+
+{% block title %}{{ meeting.title }} - VibeNote{% endblock %}
+
+{% block extra_head %}
+<style>
+    .meeting-container {
+        height: calc(100vh - 200px);
+        min-height: 600px;
+        background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        border-radius: 15px;
+        padding: 25px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    }
+    
+    .meeting-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 25px;
+        box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+    }
+    
+    .transcript-container {
+        max-height: 400px;
+        overflow-y: auto;
+        background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+        border-radius: 12px;
+        padding: 20px;
+        border: 2px solid #e9ecef;
+        box-shadow: inset 0 2px 10px rgba(0,0,0,0.05);
+    }
+    
+    .transcript-line {
+        margin-bottom: 12px;
+        padding: 12px 16px;
+        background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+        border-radius: 10px;
+        border-left: 4px solid #667eea;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        transition: all 0.3s ease;
+    }
+    
+    .transcript-line:hover {
+        transform: translateX(5px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+    }
+    
+    .emotion-indicator {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        margin-right: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+    
+    .emotion-joy { background: linear-gradient(135deg, #ffc107 0%, #ff8f00 100%); }
+    .emotion-sadness { background: linear-gradient(135deg, #6c757d 0%, #495057 100%); }
+    .emotion-anger { background: linear-gradient(135deg, #dc3545 0%, #c82333 100%); }
+    .emotion-fear { background: linear-gradient(135deg, #6f42c1 0%, #5a32a3 100%); }
+    .emotion-surprise { background: linear-gradient(135deg, #fd7e14 0%, #e55a00 100%); }
+    .emotion-neutral { background: linear-gradient(135deg, #28a745 0%, #1e7e34 100%); }
+    
+    .ai-insights {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 20px;
+        box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+    }
+    
+    .audio-visualizer {
+        height: 80px;
+        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 20px;
+        border: 2px dashed #dee2e6;
+        transition: all 0.3s ease;
+    }
+    
+    .audio-visualizer.recording {
+        background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+        border-color: #28a745;
+        animation: pulse 2s infinite;
+    }
+    
+    .wave-bar {
+        width: 4px;
+        background: linear-gradient(to top, #667eea, #764ba2);
+        margin: 0 2px;
+        border-radius: 2px;
+        animation: wave 1s ease-in-out infinite;
+        box-shadow: 0 1px 3px rgba(102, 126, 234, 0.3);
+    }
+    
+    @keyframes wave {
+        0%, 100% { height: 10px; opacity: 0.7; }
+        50% { height: 30px; opacity: 1; }
+    }
+    
+    @keyframes pulse {
+        0% { box-shadow: 0 0 0 0 rgba(40, 167, 69, 0.7); }
+        70% { box-shadow: 0 0 0 10px rgba(40, 167, 69, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(40, 167, 69, 0); }
+    }
+    
+    .card {
+        border: none;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        transition: all 0.3s ease;
+    }
+    
+    .card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+    }
+    
+    .btn {
+        border-radius: 8px;
+        font-weight: 500;
+        transition: all 0.3s ease;
+    }
+    
+    .btn:hover {
+        transform: translateY(-1px);
+    }
+    
+    .status-indicator {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        margin-right: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+    
+    .status-online { background: linear-gradient(135deg, #28a745 0%, #20c997 100%); }
+    .status-offline { background: linear-gradient(135deg, #6c757d 0%, #495057 100%); }
+    .status-recording { 
+        background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+        animation: blink 1s infinite;
+    }
+    
+    @keyframes blink {
+        0%, 50% { opacity: 1; }
+        51%, 100% { opacity: 0.3; }
+    }
+    
+    .participant-item {
+        padding: 12px;
+        background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+        border-radius: 8px;
+        margin-bottom: 8px;
+        border-left: 4px solid #667eea;
+        transition: all 0.3s ease;
+    }
+    
+    .participant-item:hover {
+        transform: translateX(5px);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    .host-badge {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 4px 8px;
+        border-radius: 12px;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="meeting-container">
+    <!-- Meeting Header -->
+    <div class="meeting-header">
+        <div class="row">
+            <div class="col-md-8">
+                <h2 class="mb-2">
+                    <i class="fas fa-video me-2"></i>{{ meeting.title }}
+                </h2>
+                <p class="mb-0 opacity-75">
+                    <i class="fas fa-key me-2"></i>Meeting ID: {{ meeting.meeting_id }}
+                </p>
+                <p class="mb-0 opacity-75">
+                    <i class="fas fa-users me-2"></i>Total People: <span id="participantCount">{{ meeting.participants|length }}</span> (1 Host + {{ meeting.participants|length - 1 }} Participants)
+                </p>
+            </div>
+            <div class="col-md-4 text-end">
+                <div class="d-flex flex-column gap-2">
+                    {% if session.user_id == meeting.host_id %}
+                    <button id="inviteBtn" class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#inviteModal">
+                        <i class="fas fa-user-plus me-1"></i>Invite People
+                    </button>
+                    {% endif %}
+                    <div class="btn-group" role="group">
+                        <button id="muteBtn" class="btn btn-outline-light btn-sm">
+                            <i class="fas fa-microphone-slash me-1"></i>Mute
+                        </button>
+                        <button id="leaveBtn" class="btn btn-outline-light btn-sm">
+                            <i class="fas fa-sign-out-alt me-1"></i>Leave
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Main Content Area -->
+        <div class="col-lg-8">
+            <!-- Audio Visualizer -->
+            <div class="audio-visualizer" id="audioVisualizer">
+                <div class="text-muted">
+                    <i class="fas fa-microphone me-2"></i>
+                    <span id="audioStatus">Click "Start Audio" to begin recording</span>
+                </div>
+                <div id="waveBars" style="display: none;">
+                    <!-- Wave bars will be generated by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Real-time Transcript -->
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-file-text me-2"></i>Live Transcript
+                    </h5>
+                    <div>
+                        <button id="clearTranscriptBtn" class="btn btn-sm btn-outline-secondary">
+                            <i class="fas fa-trash me-1"></i>Clear
+                        </button>
+                        <button id="downloadTranscriptBtn" class="btn btn-sm btn-outline-primary">
+                            <i class="fas fa-download me-1"></i>Download
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="transcript-container" id="transcriptContainer">
+                        <div class="text-center text-muted py-4" id="noTranscriptMessage">
+                            <i class="fas fa-microphone-slash fa-2x mb-3"></i>
+                            <p>Start speaking to see the live transcript here...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- AI Insights Sidebar -->
+        <div class="col-lg-4">
+            <!-- AI Analysis Results -->
+            <div class="ai-insights" id="aiInsightsPanel">
+                <h6 class="mb-3">
+                    <i class="fas fa-brain me-2"></i>AI Analysis
+                </h6>
+                <div id="emotionAnalysis">
+                    <small class="text-light">Emotion: <span id="currentEmotion">Analyzing...</span></small>
+                </div>
+                <div id="topicAnalysis" class="mt-2">
+                    <small class="text-light">Topics: <span id="currentTopics">Detecting...</span></small>
+                </div>
+            </div>
+
+            <!-- Jargon & Terms -->
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h6 class="mb-0">
+                        <i class="fas fa-book me-2"></i>Jargon & Terms
+                    </h6>
+                </div>
+                <div class="card-body" id="jargonContainer">
+                    <div class="text-muted text-center">
+                        <small>Technical terms will appear here as they're detected</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Participants List -->
+            <div class="card mb-3">
+                <div class="card-header bg-primary text-white">
+                    <h6 class="mb-0">
+                        <i class="fas fa-users me-2"></i>People in Meeting (<span id="participantCount">{{ meeting.participants|length }}</span>)
+                    </h6>
+                </div>
+                <div class="card-body" id="participantsList">
+                    {% for participant in meeting.participants %}
+                    <div class="participant-item d-flex align-items-center">
+                        <div class="status-indicator status-online me-3"></div>
+                        <div class="flex-grow-1">
+                            <span class="fw-bold text-dark">{{ participant }}</span>
+                        </div>
+                        {% if participant == meeting.host_id %}
+                        <span class="host-badge">Host</span>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Meeting Controls -->
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">
+                        <i class="fas fa-cog me-2"></i>Meeting Controls
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <button id="startAudioBtn" class="btn btn-success">
+                            <i class="fas fa-microphone me-2"></i>Start Audio
+                        </button>
+                        <button id="stopAudioBtn" class="btn btn-danger" style="display: none;">
+                            <i class="fas fa-stop me-2"></i>Stop Audio
+                        </button>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="autoTranscribe" checked>
+                            <label class="form-check-label" for="autoTranscribe">
+                                Auto-transcribe
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="emotionAnalysisToggle" checked>
+                            <label class="form-check-label" for="emotionAnalysisToggle">
+                                Emotion analysis
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="jargonDetectionToggle" checked>
+                            <label class="form-check-label" for="jargonDetectionToggle">
+                                Jargon detection
+                            </label>
+                        </div>
+                        {% if session.user_id == meeting.host_id %}
+                        <hr>
+                        <button id="endMeetingBtn" class="btn btn-outline-danger">
+                            <i class="fas fa-times-circle me-2"></i>End Meeting
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Invite Modal -->
+<div class="modal fade" id="inviteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-user-plus me-2"></i>Invite Others to Meeting
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label for="meetingIdDisplay" class="form-label">Meeting ID</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="meetingIdDisplay" 
+                               value="{{ meeting.meeting_id }}" readonly>
+                        <button class="btn btn-outline-secondary" type="button" id="copyMeetingId">
+                            <i class="fas fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <label for="inviteUrlDisplay" class="form-label">Invitation Link</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="inviteUrlDisplay" readonly>
+                        <button class="btn btn-outline-secondary" type="button" id="copyInviteUrl">
+                            <i class="fas fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>Share this information:</strong> Send the meeting ID or invitation link to others so they can join your meeting.
+                </div>
+                
+                <div class="d-grid gap-2">
+                    <button class="btn btn-primary" id="shareViaEmail">
+                        <i class="fas fa-envelope me-2"></i>Share via Email
+                    </button>
+                    <button class="btn btn-success" id="shareViaWhatsApp">
+                        <i class="fab fa-whatsapp me-2"></i>Share via WhatsApp
+                    </button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Meeting room JavaScript functionality
+    class MeetingRoom {
+        constructor() {
+            this.socket = null;
+            this.mediaRecorder = null;
+            this.audioStream = null;
+            this.isRecording = false;
+            this.meetingId = '{{ meeting.meeting_id }}';
+            this.userId = '{{ session.user_id }}';
+            this.transcript = [];
+            this.inviteUrl = '';
+            
+            this.initializeSocket();
+            this.initializeAudio();
+            this.bindEvents();
+            this.loadInviteUrl();
+        }
+
+        initializeSocket() {
+            // Connect to Socket.IO server
+            this.socket = io();
+            
+            this.socket.on('connect', () => {
+                console.log('Connected to server');
+                this.joinMeeting();
+            });
+
+            this.socket.on('meeting_joined', (data) => {
+                console.log('Joined meeting:', data);
+                this.updateParticipantCount(data.participants);
+            });
+
+            this.socket.on('transcript_update', (data) => {
+                this.updateTranscript(data.transcript);
+            });
+
+            this.socket.on('ai_analysis', (data) => {
+                this.updateAIAnalysis(data);
+            });
+
+            this.socket.on('meeting_ended', (data) => {
+                console.log('Meeting ended:', data);
+                
+                // Show a more informative message
+                const message = data.host_ended ? 
+                    'The meeting has been ended by the host. You will be redirected to the dashboard.' :
+                    'The meeting has ended. You will be redirected to the dashboard.';
+                
+                // Create a modal-style notification
+                const notification = document.createElement('div');
+                notification.className = 'position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center';
+                notification.style.backgroundColor = 'rgba(0,0,0,0.8)';
+                notification.style.zIndex = '9999';
+                notification.innerHTML = `
+                    <div class="card text-center" style="max-width: 400px;">
+                        <div class="card-body">
+                            <i class="fas fa-info-circle text-primary mb-3" style="font-size: 3rem;"></i>
+                            <h5 class="card-title">Meeting Ended</h5>
+                            <p class="card-text">${message}</p>
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Redirecting...</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                document.body.appendChild(notification);
+                
+                // Redirect after 3 seconds
+                setTimeout(() => {
+                    window.location.href = '/dashboard';
+                }, 3000);
+            });
+
+            this.socket.on('participant_joined', (data) => {
+                this.updateParticipantsList(data.participants);
+                this.showNotification(`${data.user_id} joined the meeting`, 'info');
+            });
+
+            this.socket.on('participant_left', (data) => {
+                this.updateParticipantsList(data.participants);
+                this.showNotification(`${data.user_id} left the meeting`, 'info');
+            });
+
+            this.socket.on('error', (data) => {
+                console.error('Socket error:', data.message);
+                this.showError(data.message);
+            });
+        }
+
+        joinMeeting() {
+            this.socket.emit('join_meeting', {
+                meeting_id: this.meetingId,
+                user_id: this.userId
+            });
+        }
+
+        initializeAudio() {
+            // Request microphone access
+            navigator.mediaDevices.getUserMedia({ audio: true })
+                .then(stream => {
+                    this.audioStream = stream;
+                    this.setupAudioVisualizer();
+                    console.log('Audio access granted');
+                })
+                .catch(error => {
+                    console.error('Error accessing microphone:', error);
+                    this.showError('Microphone access denied. Please allow microphone access to use this feature.');
+                });
+        }
+
+        setupAudioVisualizer() {
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const analyser = audioContext.createAnalyser();
+            const source = audioContext.createMediaStreamSource(this.audioStream);
+            
+            source.connect(analyser);
+            analyser.fftSize = 256;
+            
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            
+            const draw = () => {
+                if (this.isRecording) {
+                    requestAnimationFrame(draw);
+                    analyser.getByteFrequencyData(dataArray);
+                    this.updateWaveBars(dataArray);
+                }
+            };
+            
+            this.audioVisualizer = { analyser, dataArray, draw };
+        }
+
+        updateWaveBars(dataArray) {
+            const waveBars = document.getElementById('waveBars');
+            waveBars.innerHTML = '';
+            
+            for (let i = 0; i < 20; i++) {
+                const bar = document.createElement('div');
+                bar.className = 'wave-bar';
+                const height = (dataArray[i] / 255) * 40 + 5;
+                bar.style.height = height + 'px';
+                waveBars.appendChild(bar);
+            }
+        }
+
+        bindEvents() {
+            // Audio control buttons
+            document.getElementById('startAudioBtn').addEventListener('click', () => {
+                this.startAudioCapture();
+            });
+
+            document.getElementById('stopAudioBtn').addEventListener('click', () => {
+                this.stopAudioCapture();
+            });
+
+            document.getElementById('muteBtn').addEventListener('click', () => {
+                this.toggleMute();
+            });
+
+            document.getElementById('leaveBtn').addEventListener('click', () => {
+                this.leaveMeeting();
+            });
+
+            document.getElementById('clearTranscriptBtn').addEventListener('click', () => {
+                this.clearTranscript();
+            });
+
+            document.getElementById('downloadTranscriptBtn').addEventListener('click', () => {
+                this.downloadTranscript();
+            });
+
+            const endMeetingBtn = document.getElementById('endMeetingBtn');
+            if (endMeetingBtn) {
+                endMeetingBtn.addEventListener('click', () => {
+                    this.endMeeting();
+                });
+            }
+
+            // Invitation functionality (only for hosts)
+            const inviteBtn = document.getElementById('inviteBtn');
+            if (inviteBtn) {
+                document.getElementById('copyMeetingId').addEventListener('click', () => {
+                    this.copyToClipboard(this.meetingId);
+                });
+
+                document.getElementById('copyInviteUrl').addEventListener('click', () => {
+                    this.copyToClipboard(this.inviteUrl);
+                });
+
+                document.getElementById('shareViaEmail').addEventListener('click', () => {
+                    this.shareViaEmail();
+                });
+
+                document.getElementById('shareViaWhatsApp').addEventListener('click', () => {
+                    this.shareViaWhatsApp();
+                });
+            }
+        }
+
+        startAudioCapture() {
+            if (!this.audioStream) {
+                this.showError('Audio stream not available');
+                return;
+            }
+
+            try {
+                // Create MediaRecorder for audio capture
+                this.mediaRecorder = new MediaRecorder(this.audioStream, {
+                    mimeType: 'audio/webm;codecs=opus'
+                });
+
+                this.mediaRecorder.ondataavailable = (event) => {
+                    if (event.data.size > 0) {
+                        this.sendAudioChunk(event.data);
+                    }
+                };
+
+                this.mediaRecorder.start(1000); // Send data every second
+                this.isRecording = true;
+                
+                // Update UI
+                document.getElementById('startAudioBtn').style.display = 'none';
+                document.getElementById('stopAudioBtn').style.display = 'block';
+                document.getElementById('audioStatus').textContent = 'Recording...';
+                document.getElementById('waveBars').style.display = 'flex';
+                document.getElementById('audioVisualizer').style.background = 'linear-gradient(135deg, #28a745 0%, #20c997 100%)';
+                
+                // Start visualizer
+                if (this.audioVisualizer) {
+                    this.audioVisualizer.draw();
+                }
+
+                console.log('Audio capture started');
+            } catch (error) {
+                console.error('Error starting audio capture:', error);
+                this.showError('Failed to start audio capture');
+            }
+        }
+
+        stopAudioCapture() {
+            if (this.mediaRecorder && this.isRecording) {
+                this.mediaRecorder.stop();
+                this.isRecording = false;
+                
+                // Update UI
+                document.getElementById('startAudioBtn').style.display = 'block';
+                document.getElementById('stopAudioBtn').style.display = 'none';
+                document.getElementById('audioStatus').textContent = 'Audio stopped';
+                document.getElementById('waveBars').style.display = 'none';
+                document.getElementById('audioVisualizer').style.background = '#f8f9fa';
+                
+                console.log('Audio capture stopped');
+            }
+        }
+
+        sendAudioChunk(audioBlob) {
+            // Convert blob to base64 for transmission
+            const reader = new FileReader();
+            reader.onload = () => {
+                const base64Audio = reader.result.split(',')[1];
+                
+                this.socket.emit('audio_chunk', {
+                    meeting_id: this.meetingId,
+                    user_id: this.userId,
+                    audio_data: base64Audio
+                });
+            };
+            reader.readAsDataURL(audioBlob);
+        }
+
+        toggleMute() {
+            const muteBtn = document.getElementById('muteBtn');
+            if (this.isRecording) {
+                this.stopAudioCapture();
+                muteBtn.innerHTML = '<i class="fas fa-microphone me-1"></i>Unmute';
+                muteBtn.className = 'btn btn-success me-2';
+            } else {
+                this.startAudioCapture();
+                muteBtn.innerHTML = '<i class="fas fa-microphone-slash me-1"></i>Mute';
+                muteBtn.className = 'btn btn-outline-danger me-2';
+            }
+        }
+
+        updateTranscript(transcriptLines) {
+            const container = document.getElementById('transcriptContainer');
+            const noMessage = document.getElementById('noTranscriptMessage');
+            
+            if (noMessage) {
+                noMessage.remove();
+            }
+
+            // Clear existing transcript
+            container.innerHTML = '';
+
+            // Add each transcript line
+            transcriptLines.forEach(line => {
+                const lineElement = document.createElement('div');
+                lineElement.className = 'transcript-line';
+                lineElement.innerHTML = `
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <strong>${line.speaker}:</strong> ${line.text}
+                        </div>
+                        <small class="text-muted">${new Date(line.timestamp).toLocaleTimeString()}</small>
+                    </div>
+                `;
+                container.appendChild(lineElement);
+            });
+
+            // Scroll to bottom
+            container.scrollTop = container.scrollHeight;
+        }
+
+        updateAIAnalysis(data) {
+            if (data.emotions) {
+                const emotion = data.emotions.primary_emotion;
+                const confidence = Math.round(data.emotions.confidence * 100);
+                document.getElementById('currentEmotion').innerHTML = `
+                    <span class="emotion-indicator emotion-${emotion}"></span>
+                    ${emotion.charAt(0).toUpperCase() + emotion.slice(1)} (${confidence}%)
+                `;
+            }
+
+            if (data.jargon_topics && data.jargon_topics.topics) {
+                const topics = data.jargon_topics.topics.map(t => t.topic).join(', ');
+                document.getElementById('currentTopics').textContent = topics;
+            }
+
+            if (data.jargon_topics && data.jargon_topics.jargon) {
+                this.updateJargonDisplay(data.jargon_topics.jargon);
+            }
+        }
+
+        updateJargonDisplay(jargonList) {
+            const container = document.getElementById('jargonContainer');
+            
+            if (jargonList.length === 0) {
+                container.innerHTML = '<div class="text-muted text-center"><small>No technical terms detected</small></div>';
+                return;
+            }
+
+            container.innerHTML = '';
+            jargonList.forEach(jargon => {
+                const jargonElement = document.createElement('div');
+                jargonElement.className = 'mb-2 p-2 bg-light rounded';
+                jargonElement.innerHTML = `
+                    <div class="fw-bold text-primary">${jargon.term}</div>
+                    <small class="text-muted">${jargon.explanation}</small>
+                `;
+                container.appendChild(jargonElement);
+            });
+        }
+
+        updateParticipantCount(count) {
+            document.getElementById('participantCount').textContent = count;
+        }
+
+        clearTranscript() {
+            document.getElementById('transcriptContainer').innerHTML = `
+                <div class="text-center text-muted py-4" id="noTranscriptMessage">
+                    <i class="fas fa-microphone-slash fa-2x mb-3"></i>
+                    <p>Start speaking to see the live transcript here...</p>
+                </div>
+            `;
+        }
+
+        downloadTranscript() {
+            // Get transcript from the server
+            fetch(`/meeting/${this.meetingId}/transcript`)
+                .then(response => response.json())
+                .then(data => {
+                    if (!data.transcript || data.transcript.length === 0) {
+                        this.showError('No transcript available to download');
+                        return;
+                    }
+
+                    const transcriptText = data.transcript.map(line => 
+                        `[${new Date(line.timestamp).toLocaleString()}] ${line.speaker}: ${line.text}`
+                    ).join('\n');
+
+                    const header = `VibeNote Meeting Transcript\n` +
+                                 `Meeting ID: ${this.meetingId}\n` +
+                                 `Generated: ${new Date().toLocaleString()}\n` +
+                                 `Participants: ${data.participants.join(', ')}\n` +
+                                 `========================================\n\n`;
+
+                    const fullText = header + transcriptText;
+
+                    const blob = new Blob([fullText], { type: 'text/plain' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `vibenote-transcript-${this.meetingId}-${new Date().toISOString().split('T')[0]}.txt`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                })
+                .catch(error => {
+                    console.error('Error downloading transcript:', error);
+                    this.showError('Failed to download transcript');
+                });
+        }
+
+        leaveMeeting() {
+            if (this.isRecording) {
+                this.stopAudioCapture();
+            }
+            
+            this.socket.emit('leave_meeting', {
+                meeting_id: this.meetingId
+            });
+            
+            window.location.href = '/dashboard';
+        }
+
+        showError(message) {
+            // Simple error display - in production, use a proper notification system
+            alert('Error: ' + message);
+        }
+
+        // Invitation methods
+        async loadInviteUrl() {
+            try {
+                const response = await fetch(`/meeting/${this.meetingId}/invite`);
+                const data = await response.json();
+                this.inviteUrl = data.invite_url;
+                document.getElementById('inviteUrlDisplay').value = this.inviteUrl;
+            } catch (error) {
+                console.error('Failed to load invite URL:', error);
+                this.inviteUrl = `${window.location.origin}/join_meeting?id=${this.meetingId}`;
+                document.getElementById('inviteUrlDisplay').value = this.inviteUrl;
+            }
+        }
+
+        copyToClipboard(text) {
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(text).then(() => {
+                    this.showNotification('Copied to clipboard!', 'success');
+                });
+            } else {
+                // Fallback for older browsers
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+                this.showNotification('Copied to clipboard!', 'success');
+            }
+        }
+
+        shareViaEmail() {
+            const subject = `Join my VibeNote meeting: ${this.meetingId}`;
+            const body = `Hi! I'd like to invite you to join my VibeNote meeting.\n\nMeeting ID: ${this.meetingId}\nInvitation Link: ${this.inviteUrl}\n\nClick the link or enter the meeting ID to join!`;
+            const mailtoUrl = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+            window.open(mailtoUrl);
+        }
+
+        shareViaWhatsApp() {
+            const message = `Join my VibeNote meeting!\n\nMeeting ID: ${this.meetingId}\nLink: ${this.inviteUrl}`;
+            const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+            window.open(whatsappUrl, '_blank');
+        }
+
+        showNotification(message, type = 'info') {
+            // Create notification element
+            const notification = document.createElement('div');
+            notification.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+            notification.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+            notification.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+
+            document.body.appendChild(notification);
+
+            // Auto-remove after 3 seconds
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.remove();
+                }
+            }, 3000);
+        }
+
+        endMeeting() {
+            if (confirm('Are you sure you want to end this meeting? This action cannot be undone.')) {
+                if (this.isRecording) {
+                    this.stopAudioCapture();
+                }
+                
+                // Notify other participants
+                this.socket.emit('end_meeting', {
+                    meeting_id: this.meetingId,
+                    user_id: this.userId
+                });
+                
+                // Redirect to dashboard
+                window.location.href = '/dashboard';
+            }
+        }
+
+        updateParticipantsList(participants) {
+            const container = document.getElementById('participantsList');
+            const countElement = document.getElementById('participantCount');
+            
+            container.innerHTML = '';
+            countElement.textContent = participants.length;
+            
+            // Update the header text to show host + participants breakdown
+            const headerElement = document.querySelector('.card-header h6');
+            if (headerElement) {
+                const hostCount = 1;
+                const participantCount = participants.length - 1;
+                headerElement.innerHTML = `<i class="fas fa-users me-2"></i>People in Meeting (<span id="participantCount">${participants.length}</span>)`;
+            }
+            
+            // Update the meeting info text
+            const meetingInfoElement = document.querySelector('.text-muted');
+            if (meetingInfoElement) {
+                const meetingId = meetingInfoElement.textContent.split('|')[0].trim();
+                meetingInfoElement.innerHTML = `${meetingId} | Total People: <span id="participantCount">${participants.length}</span> (1 Host + ${participants.length - 1} Participants)`;
+            }
+            
+            participants.forEach(participant => {
+                const participantElement = document.createElement('div');
+                participantElement.className = 'participant-item d-flex align-items-center';
+                participantElement.innerHTML = `
+                    <div class="status-indicator status-online me-3"></div>
+                    <div class="flex-grow-1">
+                        <span class="fw-bold text-dark">${participant}</span>
+                    </div>
+                    ${participant === '{{ meeting.host_id }}' ? '<span class="host-badge">Host</span>' : ''}
+                `;
+                container.appendChild(participantElement);
+            });
+        }
+    }
+
+    // Initialize meeting room when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+        new MeetingRoom();
+    });
+</script>
+{% endblock %}
